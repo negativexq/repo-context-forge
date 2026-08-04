@@ -31,3 +31,93 @@ context:
   max_markdown_chars_per_file: 100000
   include_git_history: true
   recent_commit_limit: 20
+
+models:
+  default: qwen-local
+  providers:
+    qwen-local:
+      provider: ollama
+      model: qwen3:4b
+      base_url: http://127.0.0.1:11434/v1
+      api_key: ollama
+      enabled: true
+      tool_calling: true
+      context_window: 32768
+      request_timeout_seconds: 120
+      temperature: 0
+      max_output_tokens: 2048
+
+llm:
+  max_request_messages: 100
+  max_tool_definitions: 100
+  max_tool_schema_chars: 100000
+  max_response_chars: 100000
+
+agent:
+  default_model: qwen-local
+  max_tool_iterations: 8
+  max_tool_calls_per_iteration: 4
+  max_total_tool_calls: 20
+  tool_timeout_seconds: 20
+  max_tool_result_chars: 30000
+  max_total_tool_result_chars: 120000
+  max_user_message_chars: 12000
+  max_answer_chars: 30000
+  max_sources: 100
+  max_conversation_messages: 60
+  require_sources_for_repository_claims: true
+  allow_parallel_tool_calls: false
+  stop_on_tool_error: false
+  duplicate_tool_call_limit: 2
+
+mcp:
+  default_tool_timeout_seconds: 20
+  startup_timeout_seconds: 15
+  shutdown_timeout_seconds: 5
+  max_tool_result_chars: 30000
+  max_tools_per_server: 200
+  max_total_tools: 500
+  max_tool_schema_chars: 100000
+  servers:
+    repository:
+      transport: stdio
+      command: uv
+      args: [run, rcf-mcp-repository, --config, config.example.yaml]
+      enabled: true
+      namespace: repository
+      allowed_tools: ["*"]
+    code-search:
+      transport: stdio
+      command: uv
+      args: [run, rcf-mcp-code-search, --config, config.example.yaml]
+      enabled: true
+      namespace: search
+      allowed_tools: ["*"]
+    symbols:
+      transport: stdio
+      command: uv
+      args: [run, rcf-mcp-symbols, --config, config.example.yaml]
+      enabled: true
+      namespace: symbols
+      allowed_tools: ["*"]
+    dependencies:
+      transport: stdio
+      command: uv
+      args: [run, rcf-mcp-dependencies, --config, config.example.yaml]
+      enabled: true
+      namespace: dependencies
+      allowed_tools: ["*"]
+    git:
+      transport: stdio
+      command: uv
+      args: [run, rcf-mcp-git, --config, config.example.yaml]
+      enabled: true
+      namespace: git
+      allowed_tools: ["*"]
+    context:
+      transport: stdio
+      command: uv
+      args: [run, rcf-mcp-context, --config, config.example.yaml]
+      enabled: true
+      namespace: context
+      allowed_tools: ["*"]

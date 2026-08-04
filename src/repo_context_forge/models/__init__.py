@@ -1,5 +1,14 @@
 """Typed domain models."""
 
+from .agent import (
+    AgentAnswer,
+    AgentIteration,
+    AgentRunRequest,
+    AgentRunTrace,
+    AgentSourceReference,
+    AgentToolCall,
+    UnsupportedClaim,
+)
 from .context import (
     ContextArtifact,
     ContextArtifactContent,
@@ -44,6 +53,24 @@ from .git import (
     GitRevisionComparison,
     GitStatusResult,
 )
+from .llm import (
+    ChatMessage,
+    ChatRequest,
+    ChatResponse,
+    ModelHealth,
+    ModelSummary,
+    ToolCall,
+    ToolDefinition,
+    UsageMetadata,
+)
+from .mcp import (
+    MCPContentItem,
+    MCPServerHealth,
+    MCPServerSummary,
+    MCPToolCallRequest,
+    MCPToolDefinition,
+    MCPToolResult,
+)
 from .repository import (
     FileContent,
     FileInfo,
@@ -71,6 +98,12 @@ from .symbols import (
 )
 
 __all__ = [
+    "AgentAnswer",
+    "AgentIteration",
+    "AgentRunRequest",
+    "AgentRunTrace",
+    "AgentSourceReference",
+    "AgentToolCall",
     "ChangedPythonSymbol",
     "DependencyCycle",
     "DependencyInventory",
@@ -91,6 +124,20 @@ __all__ = [
     "GitRepositoryState",
     "GitRevisionComparison",
     "GitStatusResult",
+    "ChatMessage",
+    "ChatRequest",
+    "ChatResponse",
+    "ModelHealth",
+    "ModelSummary",
+    "ToolCall",
+    "ToolDefinition",
+    "UsageMetadata",
+    "MCPContentItem",
+    "MCPServerHealth",
+    "MCPServerSummary",
+    "MCPToolCallRequest",
+    "MCPToolDefinition",
+    "MCPToolResult",
     "IntegrationCategory",
     "InternalDependencyGraph",
     "InternalModuleDependency",
@@ -113,6 +160,7 @@ __all__ = [
     "SymbolSearchResult",
     "SymbolSource",
     "UnresolvedImport",
+    "UnsupportedClaim",
     "ContextArtifact",
     "ContextArtifactContent",
     "ContextArtifactKind",

@@ -15,5 +15,17 @@ services:
     security_opt:
       - no-new-privileges:true
 
+  ollama:
+    image: ollama/ollama:0.32.0
+    profiles:
+      - llm
+    volumes:
+      - ollama-data:/root/.ollama
+    ports:
+      - "127.0.0.1:11434:11434"
+    security_opt:
+      - no-new-privileges:true
+
 volumes:
   uv-cache:
+  ollama-data:

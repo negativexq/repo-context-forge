@@ -1,5 +1,6 @@
 """Explicit application construction factories."""
 
+from repo_context_forge.agent import AgentPromptBuilder, AgentRuntime, SourceExtractor
 from repo_context_forge.config import Settings
 from repo_context_forge.context_engine import (
     ContextPackGenerator,
@@ -9,14 +10,21 @@ from repo_context_forge.context_engine import (
 from repo_context_forge.context_engine.generator import configuration_hash
 from repo_context_forge.core.exceptions import ContextOutputError
 from repo_context_forge.infrastructure import GitCommandRunner
+from repo_context_forge.llm.base import LLMProvider
+from repo_context_forge.llm.client import ModelClient
+from repo_context_forge.mcp_client.connection import MCPServerConnection
+from repo_context_forge.mcp_client.manager import MCPClientManager
+from repo_context_forge.models.mcp import MCPToolDefinition
 from repo_context_forge.parsing import PythonAstParser
 from repo_context_forge.security.path_policy import RepositoryPathPolicy
 
 from .code_search import CodeSearchService
 from .dependencies import DependencyAnalysisService
 from .git_analysis import GitAnalysisService
+from .model_registry import ModelRegistry, ProviderFactory
 from .repository import RepositoryService
 from .symbols import PythonSymbolService
+from .tool_registry import ToolRegistry
 from .workspaces import WorkspaceRegistry
 
 
@@ -77,6 +85,69 @@ def create_git_analysis_service(config: Settings) -> GitAnalysisService:
     )
     symbols = PythonSymbolService(repository, PythonAstParser())
     return GitAnalysisService(registry, repository, symbols, create_git_command_runner(config))
+
+
+def create_model_registry(
+    config: Settings,
+    provider_factories: dict[str, ProviderFactory] | None = None,
+) -> ModelRegistry:
+    """Construct the network-free named local model registry."""
+    return ModelRegistry(config.models, config.llm, provider_factories)
+
+
+def create_llm_provider(config: Settings, model_name: str | None = None) -> LLMProvider:
+    """Construct one lazy provider without contacting its configured server."""
+    registry = create_model_registry(config)
+    selected = model_name or registry.get_default_model_name()
+    return registry.create_provider(selected)
+
+
+def create_model_client(config: Settings) -> ModelClient:
+    """Construct one-shot provider lifecycle orchestration for CLI callers."""
+    return ModelClient(create_model_registry(config))
+
+
+def create_mcp_client_manager(
+    config: Settings,
+    connections: dict[str, MCPServerConnection] | None = None,
+) -> MCPClientManager:
+    """Construct the process-free manager; entering its context starts enabled servers."""
+    return MCPClientManager(config.mcp, connections=connections)
+
+
+def create_tool_registry(
+    config: Settings, discovered_tools: list[MCPToolDefinition]
+) -> ToolRegistry:
+    """Convert discovered MCP tools without contacting a model provider."""
+    return ToolRegistry(discovered_tools, config.llm)
+
+
+def create_agent_prompt_builder(config: Settings) -> AgentPromptBuilder:
+    """Construct the stable prompt builder without reading a repository."""
+    del config
+    return AgentPromptBuilder()
+
+
+def create_source_extractor(config: Settings) -> SourceExtractor:
+    """Construct bounded source extraction for normalized MCP results."""
+    return SourceExtractor(config.agent.max_sources)
+
+
+def create_agent_runtime(config: Settings) -> AgentRuntime:
+    """Construct the process- and network-free agent orchestration boundary."""
+    registry = create_model_registry(config)
+    workspace_names = {
+        workspace.name for workspace in create_workspace_registry(config).list_workspaces()
+    }
+    return AgentRuntime(
+        config.agent,
+        config.llm,
+        workspace_names,
+        registry,
+        lambda: create_mcp_client_manager(config),
+        prompt_builder=create_agent_prompt_builder(config),
+        source_extractor=create_source_extractor(config),
+    )
 
 
 def create_context_pack_writer(config: Settings) -> ContextPackWriter:

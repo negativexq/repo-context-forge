@@ -15,3 +15,4 @@ build/
 docker-compose.local.yml
 config.docker.yaml
 .context-output/
+.DS_Store
