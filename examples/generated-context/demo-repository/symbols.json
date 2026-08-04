@@ -1,0 +1,139 @@
+{
+  "parse_failures": [],
+  "schema_version": "1.0",
+  "symbols": [
+    {
+      "end_line": 9,
+      "is_exported": true,
+      "kind": "function",
+      "name": "build_service",
+      "parent": "demo_app.main",
+      "qualified_name": "demo_app.main.build_service",
+      "relative_path": "src/demo_app/main.py",
+      "signature": "build_service() -> WidgetService",
+      "start_line": 7
+    },
+    {
+      "end_line": 15,
+      "is_exported": true,
+      "kind": "function",
+      "name": "main",
+      "parent": "demo_app.main",
+      "qualified_name": "demo_app.main.main",
+      "relative_path": "src/demo_app/main.py",
+      "signature": "main() -> None",
+      "start_line": 12
+    },
+    {
+      "end_line": 14,
+      "is_exported": true,
+      "kind": "class",
+      "name": "WidgetRepository",
+      "parent": "demo_app.repository",
+      "qualified_name": "demo_app.repository.WidgetRepository",
+      "relative_path": "src/demo_app/repository.py",
+      "signature": null,
+      "start_line": 4
+    },
+    {
+      "end_line": 8,
+      "is_exported": false,
+      "kind": "method",
+      "name": "__init__",
+      "parent": "demo_app.repository.WidgetRepository",
+      "qualified_name": "demo_app.repository.WidgetRepository.__init__",
+      "relative_path": "src/demo_app/repository.py",
+      "signature": "__init__(self) -> None",
+      "start_line": 7
+    },
+    {
+      "end_line": 11,
+      "is_exported": false,
+      "kind": "method",
+      "name": "add",
+      "parent": "demo_app.repository.WidgetRepository",
+      "qualified_name": "demo_app.repository.WidgetRepository.add",
+      "relative_path": "src/demo_app/repository.py",
+      "signature": "add(self, name: str) -> None",
+      "start_line": 10
+    },
+    {
+      "end_line": 14,
+      "is_exported": false,
+      "kind": "method",
+      "name": "list_names",
+      "parent": "demo_app.repository.WidgetRepository",
+      "qualified_name": "demo_app.repository.WidgetRepository.list_names",
+      "relative_path": "src/demo_app/repository.py",
+      "signature": "list_names(self) -> list[str]",
+      "start_line": 13
+    },
+    {
+      "end_line": 11,
+      "is_exported": true,
+      "kind": "class",
+      "name": "Widget",
+      "parent": "demo_app.service",
+      "qualified_name": "demo_app.service.Widget",
+      "relative_path": "src/demo_app/service.py",
+      "signature": null,
+      "start_line": 8
+    },
+    {
+      "end_line": 26,
+      "is_exported": true,
+      "kind": "class",
+      "name": "WidgetService",
+      "parent": "demo_app.service",
+      "qualified_name": "demo_app.service.WidgetService",
+      "relative_path": "src/demo_app/service.py",
+      "signature": null,
+      "start_line": 14
+    },
+    {
+      "end_line": 18,
+      "is_exported": false,
+      "kind": "method",
+      "name": "__init__",
+      "parent": "demo_app.service.WidgetService",
+      "qualified_name": "demo_app.service.WidgetService.__init__",
+      "relative_path": "src/demo_app/service.py",
+      "signature": "__init__(self, repository: WidgetRepository) -> None",
+      "start_line": 17
+    },
+    {
+      "end_line": 23,
+      "is_exported": false,
+      "kind": "method",
+      "name": "create",
+      "parent": "demo_app.service.WidgetService",
+      "qualified_name": "demo_app.service.WidgetService.create",
+      "relative_path": "src/demo_app/service.py",
+      "signature": "create(self, name: str) -> Widget",
+      "start_line": 20
+    },
+    {
+      "end_line": 26,
+      "is_exported": false,
+      "kind": "method",
+      "name": "list_widgets",
+      "parent": "demo_app.service.WidgetService",
+      "qualified_name": "demo_app.service.WidgetService.list_widgets",
+      "relative_path": "src/demo_app/service.py",
+      "signature": "list_widgets(self) -> list[Widget]",
+      "start_line": 25
+    },
+    {
+      "end_line": 9,
+      "is_exported": true,
+      "kind": "function",
+      "name": "test_create_and_list_widgets",
+      "parent": "tests.test_service",
+      "qualified_name": "tests.test_service.test_create_and_list_widgets",
+      "relative_path": "tests/test_service.py",
+      "signature": "test_create_and_list_widgets() -> None",
+      "start_line": 5
+    }
+  ],
+  "workspace": "demo-repository"
+}

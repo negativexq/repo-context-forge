@@ -1,0 +1,15 @@
+{
+  "recent_commits": null,
+  "recently_changed_files": [],
+  "schema_version": "1.0",
+  "state": {
+    "branch": null,
+    "detached_head": false,
+    "head_commit": null,
+    "is_dirty": false,
+    "is_git_repository": false,
+    "workspace": "demo-repository"
+  },
+  "status": null,
+  "workspace": "demo-repository"
+}

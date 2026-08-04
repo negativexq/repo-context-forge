@@ -1,0 +1,17 @@
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+htmlcov/
+.coverage
+dist/
+build/
+*.egg-info/
+.env
+.env.*
+!.env.example
+docker-compose.local.yml
+config.docker.yaml
+.context-output/

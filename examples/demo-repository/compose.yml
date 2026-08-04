@@ -1,0 +1,9 @@
+services:
+  app:
+    build: .
+    environment:
+      APP_MODE: demo
+    depends_on:
+      - cache
+  cache:
+    image: redis:7-alpine

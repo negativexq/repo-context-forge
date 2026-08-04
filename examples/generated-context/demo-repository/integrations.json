@@ -1,0 +1,24 @@
+{
+  "integrations": [
+    {
+      "category": "container",
+      "confidence": "high",
+      "evidence": "Dockerfile",
+      "evidence_type": "configuration",
+      "line_number": null,
+      "name": "Docker",
+      "relative_path": "Dockerfile"
+    },
+    {
+      "category": "cache",
+      "confidence": "high",
+      "evidence": "redis:7-alpine",
+      "evidence_type": "docker_image",
+      "line_number": null,
+      "name": "Redis",
+      "relative_path": "compose.yml"
+    }
+  ],
+  "schema_version": "1.0",
+  "workspace": "demo-repository"
+}

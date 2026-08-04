@@ -1,0 +1,30 @@
+name: Feature request
+description: Propose a focused repository-intelligence improvement.
+title: "[Feature]: "
+labels: [enhancement]
+body:
+  - type: textarea
+    id: use_case
+    attributes:
+      label: Use case
+      description: Describe the repository-intelligence problem and who encounters it.
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: Proposed behavior
+    validations:
+      required: true
+  - type: textarea
+    id: security
+    attributes:
+      label: Security implications
+      description: Address paths, secrets, subprocesses, repository writes, and output boundaries.
+    validations:
+      required: true
+  - type: textarea
+    id: surface
+    attributes:
+      label: Expected MCP or CLI surface
+      description: List proposed tools or commands, if any.

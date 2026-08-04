@@ -1,0 +1,86 @@
+{
+  "cycles": [],
+  "external": {
+    "dependencies": [
+      {
+        "group": "build-system",
+        "line_number": null,
+        "name": "hatchling",
+        "normalized_name": "hatchling",
+        "relative_path": "pyproject.toml",
+        "scope": "build",
+        "source_kind": "pyproject",
+        "version_specifier": ">=1.25"
+      },
+      {
+        "group": null,
+        "line_number": null,
+        "name": "pydantic",
+        "normalized_name": "pydantic",
+        "relative_path": "pyproject.toml",
+        "scope": "runtime",
+        "source_kind": "pyproject",
+        "version_specifier": ">=2.7,<3"
+      }
+    ],
+    "files_inspected": [
+      "Dockerfile",
+      "compose.yml",
+      "pyproject.toml"
+    ],
+    "parse_failures": [],
+    "truncated": false,
+    "workspace": "demo-repository"
+  },
+  "internal_graph": {
+    "edges": [
+      {
+        "import_type": "from_import",
+        "line_number": 3,
+        "source_module": "demo_app.main",
+        "source_path": "src/demo_app/main.py",
+        "target_module": "demo_app.repository"
+      },
+      {
+        "import_type": "from_import",
+        "line_number": 4,
+        "source_module": "demo_app.main",
+        "source_path": "src/demo_app/main.py",
+        "target_module": "demo_app.service"
+      },
+      {
+        "import_type": "from_import",
+        "line_number": 5,
+        "source_module": "demo_app.service",
+        "source_path": "src/demo_app/service.py",
+        "target_module": "demo_app.repository"
+      },
+      {
+        "import_type": "from_import",
+        "line_number": 1,
+        "source_module": "tests.test_service",
+        "source_path": "tests/test_service.py",
+        "target_module": "demo_app.repository"
+      },
+      {
+        "import_type": "from_import",
+        "line_number": 2,
+        "source_module": "tests.test_service",
+        "source_path": "tests/test_service.py",
+        "target_module": "demo_app.service"
+      }
+    ],
+    "modules": [
+      "demo_app",
+      "demo_app.main",
+      "demo_app.repository",
+      "demo_app.service",
+      "tests.test_service"
+    ],
+    "parse_failures": [],
+    "unresolved_imports": [],
+    "workspace": "demo-repository"
+  },
+  "schema_version": "1.0",
+  "workspace": "demo-repository"
+}

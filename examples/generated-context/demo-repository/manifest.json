@@ -1,0 +1,134 @@
+{
+  "artifacts": [
+    {
+      "content_hash": "064b88a6616efbb6a684a9cb8df533eedf3aa2c1dbcf4ca0b84cd191a6cb0685",
+      "description": "Compact receiving-agent repository index.",
+      "generated_at": "2026-08-04T15:00:34.157394Z",
+      "kind": "agent_handoff",
+      "relative_output_path": "agent-handoff.md",
+      "source_count": 26,
+      "title": "Agent Handoff",
+      "truncated": false
+    },
+    {
+      "content_hash": "84f8483b24e31b1bc2e78684cbd1553d8b159799039b35bddbba5adaaf6e4e01",
+      "description": "Static components, imports, dependencies, and evidence.",
+      "generated_at": "2026-08-04T15:00:34.157394Z",
+      "kind": "architecture",
+      "relative_output_path": "architecture.md",
+      "source_count": 9,
+      "title": "Architecture",
+      "truncated": false
+    },
+    {
+      "content_hash": "8a761985867c8203201afbe768e1b7bb007afb720906763a8afc57fb8a11614c",
+      "description": "Bounded deterministic task-specific context.",
+      "generated_at": "2026-08-04T15:00:47.519871Z",
+      "kind": "task_bundle",
+      "relative_output_path": "bundles/understand-service.md",
+      "source_count": 18,
+      "title": "Task Bundle: understand-service",
+      "truncated": false
+    },
+    {
+      "content_hash": "a31fc24c235e4cd1fb6ceb0c872ea438aa5fda7a34db78e35b91d462ff7ace14",
+      "description": "Bounded local Git and recent-change metadata.",
+      "generated_at": "2026-08-04T15:00:34.157394Z",
+      "kind": "current_state",
+      "relative_output_path": "current-state.md",
+      "source_count": 0,
+      "title": "Current State",
+      "truncated": false
+    },
+    {
+      "content_hash": "8f212957c104a84b717a73aec7c962e9470262ae21902d420cda0493f5ae4fc0",
+      "description": "Direct declarations and static internal graph.",
+      "generated_at": "2026-08-04T15:00:34.157394Z",
+      "kind": "dependencies",
+      "relative_output_path": "dependencies.json",
+      "source_count": 7,
+      "title": "Dependencies",
+      "truncated": false
+    },
+    {
+      "content_hash": "8af7718d0e2a2c0ee43b3cb2bc6dd34cb1ed35531a644f86bcebf74fe4556192",
+      "description": "Repository-defined development metadata and unverified commands.",
+      "generated_at": "2026-08-04T15:00:34.157394Z",
+      "kind": "development_guide",
+      "relative_output_path": "development-guide.md",
+      "source_count": 7,
+      "title": "Development Guide",
+      "truncated": false
+    },
+    {
+      "content_hash": "18c206fca3c77191f71c50b9a42c441535d2dc0d88e90f517eea57b14b6c4042",
+      "description": "Read-only Git state and recent metadata.",
+      "generated_at": "2026-08-04T15:00:34.157394Z",
+      "kind": "git_state",
+      "relative_output_path": "git-state.json",
+      "source_count": 0,
+      "title": "Git State",
+      "truncated": false
+    },
+    {
+      "content_hash": "82e90379679e0d1856b2f0ddca603a92a608008d25ff9901a39b1a773c8f561c",
+      "description": "Rule-based external integration evidence.",
+      "generated_at": "2026-08-04T15:00:34.157394Z",
+      "kind": "integrations",
+      "relative_output_path": "integrations.json",
+      "source_count": 2,
+      "title": "Integrations",
+      "truncated": false
+    },
+    {
+      "content_hash": "e5893b5f939fb730473537d45b357dce107ff36f7b9fd6f563261452a429d2f0",
+      "description": "Deterministic project facts and classification.",
+      "generated_at": "2026-08-04T15:00:34.157394Z",
+      "kind": "project_overview",
+      "relative_output_path": "project-overview.md",
+      "source_count": 5,
+      "title": "Project Overview",
+      "truncated": false
+    },
+    {
+      "content_hash": "d12c1825f4ba58dccdba25097113c058987c3145c640304e3c8f703d4e5dc430",
+      "description": "Bounded repository structure and navigation index.",
+      "generated_at": "2026-08-04T15:00:34.157394Z",
+      "kind": "repository_map",
+      "relative_output_path": "repository-map.md",
+      "source_count": 1,
+      "title": "Repository Map",
+      "truncated": false
+    },
+    {
+      "content_hash": "01b034298e3e9315553a7a2275b5eb874c71e816321b1a9cd81347b071e6b927",
+      "description": "Deterministic review signals without broad quality claims.",
+      "generated_at": "2026-08-04T15:00:34.157394Z",
+      "kind": "risks_and_debt",
+      "relative_output_path": "risks-and-debt.md",
+      "source_count": 0,
+      "title": "Risks and Technical-Debt Signals",
+      "truncated": false
+    },
+    {
+      "content_hash": "17bd45042442c88a3acd5e7607a8976eb77814cd8df052cbac6d6a67fc0c05b1",
+      "description": "Bounded Python symbol metadata.",
+      "generated_at": "2026-08-04T15:00:34.157394Z",
+      "kind": "symbols",
+      "relative_output_path": "symbols.json",
+      "source_count": 12,
+      "title": "Symbols",
+      "truncated": false
+    }
+  ],
+  "configuration_hash": "a5dfd84f3e8643f261663dfdaf8ad789682aab705ad593c43a985095966fb4dc",
+  "generated_at": "2026-08-04T15:00:34.157394Z",
+  "generator_version": "0.1.0",
+  "repository_dirty": null,
+  "repository_head": null,
+  "schema_version": "1.0",
+  "warnings": [
+    "Workspace is not a Git repository top level."
+  ],
+  "workspace": "demo-repository"
+}

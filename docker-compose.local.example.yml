@@ -1,0 +1,7 @@
+# Copy this file to docker-compose.local.yml and replace the example host paths.
+# Mount repositories individually. Never mount an entire home directory.
+services:
+  repo-context-forge:
+    volumes:
+      - /Users/example/projects/service-a:/workspaces/service-a:ro
+      - /Users/example/projects/library-b:/workspaces/library-b:ro

@@ -1,0 +1,33 @@
+app:
+  log_level: INFO
+
+workspaces: {}
+# Example workspace definitions:
+# workspaces:
+#   service-a:
+#     path: /path/to/service-a
+#   library-b:
+#     path: /path/to/library-b
+
+security:
+  denied_patterns:
+    - ".env"
+    - ".env.*"
+    - "*.pem"
+    - "*.key"
+    - "**/.git/**"
+    - "**/node_modules/**"
+    - "**/.venv/**"
+    - "**/__pycache__/**"
+  max_file_size_bytes: 1000000
+  max_tree_entries: 2000
+  default_tree_depth: 4
+
+context:
+  output_root: .context-output
+  max_files_per_pack: 5000
+  max_symbols_per_pack: 10000
+  max_source_references_per_section: 200
+  max_markdown_chars_per_file: 100000
+  include_git_history: true
+  recent_commit_limit: 20

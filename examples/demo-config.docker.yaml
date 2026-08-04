@@ -1,0 +1,29 @@
+app:
+  log_level: INFO
+
+workspaces:
+  demo-repository:
+    path: /workspaces/demo-repository
+
+security:
+  denied_patterns:
+    - ".env"
+    - ".env.*"
+    - "*.pem"
+    - "*.key"
+    - "**/.git/**"
+    - "**/node_modules/**"
+    - "**/.venv/**"
+    - "**/__pycache__/**"
+  max_file_size_bytes: 1000000
+  max_tree_entries: 2000
+  default_tree_depth: 4
+
+context:
+  output_root: /app/.context-output
+  max_files_per_pack: 500
+  max_symbols_per_pack: 1000
+  max_source_references_per_section: 100
+  max_markdown_chars_per_file: 50000
+  include_git_history: false
+  recent_commit_limit: 5
