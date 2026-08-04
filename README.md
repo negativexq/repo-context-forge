@@ -1,5 +1,9 @@
 # Repo Context Forge
 
+[![repo-context-forge MCP server](https://glama.ai/mcp/servers/negativexq/repo-context-forge/badges/card.svg)](https://glama.ai/mcp/servers/negativexq/repo-context-forge)
+
+[![Glama MCP server score](https://glama.ai/mcp/servers/negativexq/repo-context-forge/badges/score.svg)](https://glama.ai/mcp/servers/negativexq/repo-context-forge)
+
 Repo Context Forge is a local-first MCP-based repository intelligence platform. It inspects local codebases through deterministic and security-restricted analyzers, then produces compact, source-grounded context packs for coding agents such as Codex, Claude Code, and Cursor.
 
 Current prerelease: **v0.2.0-alpha.1 - Local Source-Grounded Repository Agent**

@@ -108,6 +108,22 @@ def test_find_patterns_limits_and_denials(repository: tuple[Path, RepositoryServ
         service.find_files("repo", "*.py", limit=0)
 
 
+def test_find_is_recursive_case_sensitive_includes_hidden_and_ignores_gitignore(
+    tmp_path: Path,
+) -> None:
+    (tmp_path / "nested").mkdir()
+    (tmp_path / "nested" / ".hidden.py").write_text("hidden\n", encoding="utf-8")
+    (tmp_path / "nested" / "ignored.py").write_text("ignored\n", encoding="utf-8")
+    (tmp_path / ".gitignore").write_text("nested/ignored.py\n", encoding="utf-8")
+    service = make_service(tmp_path)
+
+    assert [item.relative_path for item in service.find_files("repo", "*.py")] == [
+        "nested/.hidden.py",
+        "nested/ignored.py",
+    ]
+    assert service.find_files("repo", "*.PY") == []
+
+
 def test_reading_and_ranges(repository: tuple[Path, RepositoryService]) -> None:
     _, service = repository
     complete = service.read_file("repo", "src/app.py")

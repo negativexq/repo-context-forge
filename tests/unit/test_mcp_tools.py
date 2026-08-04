@@ -75,6 +75,16 @@ def test_all_repository_tools_are_registered_and_described() -> None:
     }
     for name, parameters in expected_parameters.items():
         assert list(inspect.signature(server.tools[name][0]).parameters) == parameters
+    assert (
+        inspect.signature(server.tools["get_repository_tree"][0]).parameters["max_depth"].default
+        is None
+    )
+    assert (
+        inspect.signature(server.tools["get_repository_tree"][0]).parameters["max_entries"].default
+        is None
+    )
+    assert inspect.signature(server.tools["find_files"][0]).parameters["limit"].default == 200
+    assert inspect.signature(server.tools["read_file"][0]).parameters["max_chars"].default == 30_000
 
 
 def test_tools_delegate_and_translate_domain_errors() -> None:
@@ -90,19 +100,45 @@ def test_repository_tool_descriptions_are_behaviorally_specific() -> None:
     server = FakeServer()
     register_repository_tools(server, FakeService())  # type: ignore[arg-type]
     descriptions = {name: value[1].lower() for name, value in server.tools.items()}
+    assert all("read-only" in description for description in descriptions.values())
+    assert all("side effect free" in description for description in descriptions.values())
+    assert all("no external network access" in description for description in descriptions.values())
+    assert all("no separate authentication" in description for description in descriptions.values())
     assert "no-argument" in descriptions["list_workspaces"]
     assert "does not scan" in descriptions["list_workspaces"]
+    assert "identifier" in descriptions["list_workspaces"]
     assert "depth 1" in descriptions["get_repository_tree"]
+    assert "configured name, not a filesystem path" in descriptions["get_repository_tree"]
+    assert "omitted limits use configured defaults" in descriptions["get_repository_tree"]
     assert "max_entries" in descriptions["get_repository_tree"]
+    assert "truncated=true" in descriptions["get_repository_tree"]
     assert "file contents are never read" in descriptions["get_repository_tree"]
-    assert "never file contents" in descriptions["find_files"]
+    assert "recursively" in descriptions["find_files"]
+    assert "case-sensitively" in descriptions["find_files"]
+    assert "hidden files are included unless denied" in descriptions["find_files"]
+    assert ".gitignore is not consulted" in descriptions["find_files"]
+    assert "never by file content" in descriptions["find_files"]
+    assert "limit defaults to 200" in descriptions["find_files"]
     assert "search.search_text" in descriptions["find_files"]
+    assert "search.search_regex" in descriptions["find_files"]
     assert "absolute paths" in descriptions["read_file"]
-    assert "oversized" in descriptions["read_file"]
+    assert "parent traversal" in descriptions["read_file"]
+    assert "binary or non-utf-8" in descriptions["read_file"]
+    assert "before max_chars truncation" in descriptions["read_file"]
+    assert "max_chars defaults to 30000" in descriptions["read_file"]
     assert "one-indexed" in descriptions["read_file_range"]
     assert "end beyond eof" in descriptions["read_file_range"]
-    assert "without reading full file content" in descriptions["get_file_metadata"]
-    assert "neither filename search nor content search" in descriptions["get_file_metadata"]
+    assert "start beyond a non-empty file raises an error" in descriptions["read_file_range"]
+    assert "empty file" in descriptions["read_file_range"]
+    assert "end_line=0" in descriptions["read_file_range"]
+    assert "file or directory" in descriptions["get_file_metadata"]
+    assert (
+        "workspace, relative_path, name, suffix, size_bytes, and is_directory"
+        in descriptions["get_file_metadata"]
+    )
+    assert "path-not-found" in descriptions["get_file_metadata"]
+    assert "does not read complete file content" in descriptions["get_file_metadata"]
+    assert "does not search for unknown paths" in descriptions["get_file_metadata"]
 
 
 def test_fastmcp_schema_annotations_and_llm_conversion_preserve_guidance() -> None:
@@ -160,6 +196,11 @@ def test_fastmcp_schema_annotations_and_llm_conversion_preserve_guidance() -> No
     llm_tools = {tool.name: tool for tool in registry.to_llm_tool_definitions()}
     assert len(llm_tools) == 6
     assert "repository__get_repository_tree" in llm_tools
+    for name, sdk_tool in sdk_tools.items():
+        llm_tool = llm_tools[f"repository__{name}"]
+        assert llm_tool.description == sdk_tool.description
+        assert "read-only" in llm_tool.description.lower()
+        assert "no external network access" in llm_tool.description.lower()
     assert (
         llm_tools["repository__get_repository_tree"].input_schema["properties"]["max_depth"][
             "description"

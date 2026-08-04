@@ -4,8 +4,10 @@ from pathlib import Path
 
 import yaml
 
+from repo_context_forge.agent.tool_policy import AgentToolPolicy
 from repo_context_forge.config import load_config
 from repo_context_forge.core.factories import create_mcp_client_manager, create_tool_registry
+from repo_context_forge.models.agent import AgentRunRequest
 from repo_context_forge.models.mcp import MCPToolCallRequest
 
 
@@ -67,6 +69,13 @@ def test_real_repository_search_and_symbol_servers(tmp_path: Path) -> None:
             repository_tree = next(
                 tool for tool in tools if tool.qualified_name == "repository.get_repository_tree"
             )
+            repository_tools = [tool for tool in tools if tool.namespace == "repository"]
+            assert len(repository_tools) == 6
+            assert all("read-only" in tool.description.lower() for tool in repository_tools)
+            assert all(
+                "no external network access" in tool.description.lower()
+                for tool in repository_tools
+            )
             tree_properties = repository_tree.input_schema["properties"]
             assert "depth 1" in tree_properties["max_depth"]["description"]
             assert "truncated" in tree_properties["max_entries"]["description"]
@@ -75,7 +84,17 @@ def test_real_repository_search_and_symbol_servers(tmp_path: Path) -> None:
             llm_tree = next(
                 tool for tool in llm_tools if tool.name == "repository__get_repository_tree"
             )
+            llm_repository = {
+                tool.name: tool for tool in llm_tools if tool.name.startswith("repository__")
+            }
+            assert {tool.description for tool in repository_tools} == {
+                tool.description for tool in llm_repository.values()
+            }
             assert llm_tree.input_schema == repository_tree.input_schema
+            agent_tools = AgentToolPolicy().filter(
+                tools, AgentRunRequest(workspace="demo", question="Inspect the repository")
+            )
+            assert len(agent_tools) == 38
             workspaces = await manager.call_tool(
                 MCPToolCallRequest(qualified_name="repository.list_workspaces", arguments={})
             )

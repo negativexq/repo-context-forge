@@ -106,10 +106,11 @@ def register_repository_tools(server: FastMCP, service: RepositoryService) -> No
     @server.tool(
         name="list_workspaces",
         description=(
-            "Return Workspace records for explicitly configured workspace names, including their "
-            "resolved root metadata. Call this no-argument tool when the workspace identifier "
-            "required by other repository tools is unknown. It does not scan the host filesystem "
-            "and does not read or return repository contents."
+            "Read-only and side effect free. Lists Workspace records for explicitly configured "
+            "local workspaces; each name is an identifier accepted by the other Repository MCP "
+            "tools. This no-argument tool does not scan the host filesystem or read repository "
+            "contents. It performs no external network access and requires no separate "
+            "authentication. Use it when the workspace identifier is unknown."
         ),
         annotations=_read_only_annotations(),
     )
@@ -119,13 +120,15 @@ def register_repository_tools(server: FastMCP, service: RepositoryService) -> No
     @server.tool(
         name="get_repository_tree",
         description=(
-            "Return a deterministic RepositoryTree metadata map for a configured workspace name, "
-            "not a filesystem path. Root entries have depth 1. Positive max_depth and max_entries "
-            "override configured defaults; max_entries sets truncated=true when it stops "
-            "traversal, "
-            "while reaching max_depth alone does not. Denied paths and unsafe symlink targets are "
-            "omitted, and file contents are never read. Prefer find_files when a filename or glob "
-            "is known; use read_file or read_file_range to retrieve content."
+            "Read-only and side effect free. Returns a deterministic RepositoryTree containing "
+            "metadata only for one explicitly configured workspace; workspace is a configured "
+            "name, not a filesystem path. max_depth limits repository-relative traversal with "
+            "root-level entries at depth 1, and max_entries limits returned entries. Omitted "
+            "limits use configured defaults. If max_entries stops traversal, truncated=true; "
+            "max_depth pruning alone does not set truncated. Denied paths and unsafe external "
+            "symlink targets are omitted, and file contents are never read. It performs no "
+            "external network access and requires no separate authentication. Use find_files for "
+            "a known filename or glob, and read_file or read_file_range for content."
         ),
         annotations=_read_only_annotations(),
     )
@@ -141,12 +144,17 @@ def register_repository_tools(server: FastMCP, service: RepositoryService) -> No
     @server.tool(
         name="find_files",
         description=(
-            "Search allowed file names and repository-relative paths, never file contents, within "
-            "a configured workspace. Patterns without '/' (for example '*.py') match any path "
-            "component; patterns containing '/' are path-oriented. Returns up to the positive "
-            "limit as deterministic, alphabetically ordered FileInfo records. Denied paths and "
-            "unsafe symlink targets are excluded; an empty list means no allowed file matched. "
-            "Use search.search_text for content search."
+            "Read-only and side effect free. Recursively finds allowed files by filename or "
+            "repository-relative glob, never by file content, in an explicitly configured "
+            "workspace. workspace is a configured name. A pattern without '/' (for example "
+            "'*.py') is matched case-sensitively against every path component; a pattern with '/' "
+            "is matched case-sensitively against the repository-relative path. Hidden files are "
+            "included unless denied, and .gitignore is not consulted. Symlink directories are not "
+            "followed. limit defaults to 200 and bounds deterministic alphabetically ordered "
+            "FileInfo matches. Denied paths and unsafe external symlink targets are excluded; an "
+            "empty list means no allowed path matched. It performs no external network access and "
+            "requires no separate authentication. Use search.search_text or search.search_regex "
+            "for content search."
         ),
         annotations=_read_only_annotations(),
     )
@@ -158,11 +166,16 @@ def register_repository_tools(server: FastMCP, service: RepositoryService) -> No
     @server.tool(
         name="read_file",
         description=(
-            "Read one repository-relative UTF-8 text file and return FileContent with actual "
-            "returned line metadata. Absolute paths, traversal, denied paths, external symlinks, "
-            "directories, binary files, and oversized files are rejected. The configured byte-size "
-            "limit is checked before positive max_chars truncation; truncated=true means only a "
-            "prefix was returned. Prefer read_file_range when exact source lines are known."
+            "Read-only and side effect free. Reads one UTF-8 text file from an explicitly "
+            "configured workspace. workspace is a configured name, and relative_path must remain "
+            "relative to its repository root; absolute paths and parent traversal are rejected. "
+            "Directories, denied paths, unsafe external symlinks, binary or non-UTF-8 files, and "
+            "files exceeding the configured security-size limit are rejected. That byte-size "
+            "check occurs before max_chars truncation. max_chars defaults to 30000 decoded "
+            "characters; truncated=true means only a prefix was returned because of max_chars, "
+            "and line metadata describes the returned content. It performs no external network "
+            "access and requires no separate authentication. Prefer read_file_range when exact "
+            "source lines are known."
         ),
         annotations=_read_only_annotations(),
     )
@@ -174,14 +187,17 @@ def register_repository_tools(server: FastMCP, service: RepositoryService) -> No
     @server.tool(
         name="read_file_range",
         description=(
-            "Read an inclusive, one-indexed source range from one repository-relative UTF-8 file "
-            "under the same path, symlink, deny, binary, directory, and size restrictions as "
-            "read_file. start_line must be at least 1 and end_line must be at or after it. Returns "
-            "available lines; an end beyond EOF returns through EOF with truncated=true, while a "
-            "start beyond a non-empty file raises an error. For an empty file, only start_line=1 "
-            "is valid and the result has end_line=0 and truncated=true. Prefer this tool when "
-            "search or "
-            "symbol results already provide line numbers."
+            "Read-only and side effect free. Reads an inclusive, one-indexed line range from a "
+            "repository-relative UTF-8 text file in an explicitly configured workspace. workspace "
+            "is a configured name; start_line must be at least 1 and end_line must be greater than "
+            "or equal to start_line. An end beyond EOF returns available lines through EOF with "
+            "truncated=true; a start beyond a non-empty file raises an error. For an empty file, "
+            "only start_line=1 is valid, returning empty content with start_line=1, end_line=0, "
+            "and truncated=true for every valid positive requested range. The same absolute-path, "
+            "parent-traversal, denied-path, unsafe-external-symlink, directory, binary, UTF-8, and "
+            "configured file-size restrictions as read_file apply. It performs no external network "
+            "access and requires no separate authentication. Prefer this tool when a symbol or "
+            "search result already provides line numbers."
         ),
         annotations=_read_only_annotations(),
     )
@@ -198,12 +214,17 @@ def register_repository_tools(server: FastMCP, service: RepositoryService) -> No
     @server.tool(
         name="get_file_metadata",
         description=(
-            "Return FileInfo metadata for one known repository-relative file or directory without "
-            "reading full file content. The record contains workspace, relative_path, name, "
-            "suffix, "
-            "size_bytes, and is_directory. Denied, escaping, unsafe, missing, or unsupported paths "
-            "fail. Use this before deciding whether to read a known path; it is neither filename "
-            "search nor content search."
+            "Read-only and side effect free. Returns FileInfo metadata for one known file or "
+            "directory in an explicitly configured workspace. workspace is a configured name, not "
+            "a filesystem path, and relative_path must remain relative to its repository root; "
+            "absolute paths, parent traversal, denied paths, and unsafe external symlink targets "
+            "are rejected. The result fields are workspace, relative_path, name, suffix, "
+            "size_bytes, and is_directory. Missing paths raise the repository path-not-found "
+            "error; unsupported filesystem entry types are rejected. The tool does not read "
+            "complete file "
+            "content and does not search for unknown paths. It performs no external network access "
+            "and requires no separate authentication. Use find_files to locate a path and "
+            "read_file or read_file_range for content."
         ),
         annotations=_read_only_annotations(),
     )
