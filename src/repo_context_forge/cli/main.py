@@ -1,5 +1,7 @@
 """Typer adapters for configuration and repository operations."""
 
+import asyncio
+import json
 import platform
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
@@ -7,27 +9,47 @@ from typing import cast
 
 import typer
 
+from repo_context_forge.agent import AgentRuntime
 from repo_context_forge.config import ConfigurationError, Settings, load_config
 from repo_context_forge.context_engine import ContextPackGenerator
 from repo_context_forge.core.code_search import CodeSearchService
 from repo_context_forge.core.dependencies import DependencyAnalysisService
 from repo_context_forge.core.exceptions import RepositoryContextForgeError
 from repo_context_forge.core.factories import (
+    create_agent_runtime,
     create_code_search_service,
     create_context_pack_generator,
     create_dependency_analysis_service,
     create_git_analysis_service,
+    create_mcp_client_manager,
+    create_model_client,
+    create_model_registry,
     create_python_symbol_service,
     create_repository_service,
+    create_tool_registry,
 )
 from repo_context_forge.core.git_analysis import GitAnalysisService
+from repo_context_forge.core.model_registry import ModelRegistry
 from repo_context_forge.core.repository import RepositoryService
 from repo_context_forge.core.symbols import PythonSymbolService
+from repo_context_forge.llm.client import ModelClient
+from repo_context_forge.mcp_client.manager import MCPClientManager
 from repo_context_forge.models import (
+    AgentAnswer,
+    AgentRunRequest,
+    AgentRunTrace,
+    ChatMessage,
+    ChatRequest,
+    ChatResponse,
+    MCPServerHealth,
+    MCPToolCallRequest,
+    MCPToolDefinition,
+    MCPToolResult,
     SearchResult,
     SymbolReferenceResult,
     SymbolSearchResult,
     TaskBundleRequest,
+    ToolDefinition,
 )
 
 app = typer.Typer(help="Generate source-grounded repository context packs.")
@@ -38,6 +60,9 @@ symbols_app = typer.Typer(help="Inspect Python symbols using static AST analysis
 dependencies_app = typer.Typer(help="Inspect static dependency declarations and relationships.")
 git_app = typer.Typer(help="Inspect local Git metadata through read-only operations.")
 context_app = typer.Typer(help="Generate and inspect deterministic repository context packs.")
+models_app = typer.Typer(help="Inspect and manually test configured local models.")
+mcp_app = typer.Typer(help="Inspect and manually call configured local MCP servers.")
+agent_app = typer.Typer(help="Ask source-grounded questions through the local read-only agent.")
 app.add_typer(workspace_app, name="workspace")
 app.add_typer(repo_app, name="repo")
 app.add_typer(search_app, name="search")
@@ -45,6 +70,11 @@ app.add_typer(symbols_app, name="symbols")
 app.add_typer(dependencies_app, name="dependencies")
 app.add_typer(git_app, name="git")
 app.add_typer(context_app, name="context")
+app.add_typer(models_app, name="models")
+app.add_typer(mcp_app, name="mcp")
+app.add_typer(agent_app, name="agent")
+
+_MAX_CLI_MESSAGE_CHARS = 10_000
 
 
 def _package_version() -> str:
@@ -103,6 +133,63 @@ def _git_service(ctx: typer.Context) -> GitAnalysisService:
 
 def _context_service(ctx: typer.Context) -> ContextPackGenerator:
     return create_context_pack_generator(_settings(ctx))
+
+
+def _model_registry(ctx: typer.Context) -> ModelRegistry:
+    return create_model_registry(_settings(ctx))
+
+
+def _model_client(ctx: typer.Context) -> ModelClient:
+    return create_model_client(_settings(ctx))
+
+
+def _mcp_manager(ctx: typer.Context) -> MCPClientManager:
+    return create_mcp_client_manager(_settings(ctx))
+
+
+def _agent_runtime(ctx: typer.Context) -> AgentRuntime:
+    return create_agent_runtime(_settings(ctx))
+
+
+def _print_agent_answer(answer: AgentAnswer) -> None:
+    typer.echo(answer.answer)
+    typer.echo(
+        f"\nmodel={answer.model} iterations={answer.iterations} "
+        f"tool_calls={len(answer.tool_calls)} duration_ms={answer.total_duration_ms}"
+    )
+    if answer.sources:
+        typer.echo("Sources:")
+        for source in answer.sources:
+            location = source.relative_path
+            if source.start_line is not None:
+                location += f":{source.start_line}"
+                if source.end_line is not None and source.end_line != source.start_line:
+                    location += f"-{source.end_line}"
+            typer.echo(f"- {location}")
+    for warning in answer.warnings:
+        typer.echo(f"Warning: {warning}")
+
+
+def _print_chat_response(response: ChatResponse) -> None:
+    if response.message.content:
+        typer.echo(response.message.content)
+    for call in response.message.tool_calls:
+        typer.echo(f"Tool call: {call.name}")
+        typer.echo(f"Arguments: {json.dumps(call.arguments, sort_keys=True)}")
+
+
+def _print_mcp_result(result: MCPToolResult) -> None:
+    for item in result.content:
+        if item.text is not None:
+            typer.echo(item.text)
+        elif item.data is not None:
+            typer.echo(json.dumps(item.data, ensure_ascii=False, sort_keys=True))
+        else:
+            typer.echo(f"[{item.type} content omitted]")
+    if result.structured_content is not None:
+        typer.echo(json.dumps(result.structured_content, ensure_ascii=False, sort_keys=True))
+    if result.truncated:
+        typer.echo("[MCP result truncated]")
 
 
 def _print_search(result: SearchResult) -> None:
@@ -785,6 +872,361 @@ def context_bundle(
         typer.echo(f"Error: {exc}", err=True)
         raise typer.Exit(code=1) from exc
     typer.echo(result.relative_output_path)
+
+
+@models_app.command("list")
+def models_list(ctx: typer.Context) -> None:
+    """List configured local models without contacting providers."""
+    models = _model_registry(ctx).list_models()
+    if not models:
+        typer.echo("No models configured.")
+        return
+    for model in models:
+        typer.echo(
+            f"{model.name} provider={model.provider} model={model.model} "
+            f"enabled={str(model.enabled).lower()} "
+            f"tool_calling={str(model.tool_calling).lower()} base_url={model.base_url}"
+        )
+
+
+@models_app.command("health")
+def models_health(
+    ctx: typer.Context,
+    model_name: str | None = typer.Argument(None),
+) -> None:
+    """Contact one provider and report model reachability and availability."""
+    try:
+        health = asyncio.run(_model_client(ctx).health_check(model_name))
+    except RepositoryContextForgeError as exc:
+        typer.echo(f"Error: {exc}", err=True)
+        raise typer.Exit(code=1) from exc
+    typer.echo(f"configured_name: {health.configured_name}")
+    typer.echo(f"provider: {health.provider}")
+    typer.echo(f"model: {health.model}")
+    typer.echo(f"reachable: {str(health.reachable).lower()}")
+    typer.echo(f"model_available: {str(health.model_available).lower()}")
+    if health.latency_ms is not None:
+        typer.echo(f"latency_ms: {health.latency_ms}")
+    if health.error:
+        typer.echo(f"error: {health.error}", err=True)
+    if not health.reachable or not health.model_available:
+        raise typer.Exit(code=1)
+
+
+@models_app.command("chat")
+def models_chat(
+    ctx: typer.Context,
+    model_or_message: str,
+    message: str | None = typer.Argument(None),
+) -> None:
+    """Send one bounded user message without role injection or tool execution."""
+    try:
+        registry = _model_registry(ctx)
+        selected = model_or_message if message is not None else registry.get_default_model_name()
+        user_message = message if message is not None else model_or_message
+        if len(user_message) > _MAX_CLI_MESSAGE_CHARS:
+            raise ValueError("message exceeds the CLI character limit")
+        response = asyncio.run(
+            _model_client(ctx).chat(
+                ChatRequest(
+                    model=selected,
+                    messages=[
+                        ChatMessage(role="system", content="You are a concise assistant."),
+                        ChatMessage(role="user", content=user_message),
+                    ],
+                )
+            )
+        )
+    except (RepositoryContextForgeError, ValueError) as exc:
+        typer.echo(f"Error: {exc}", err=True)
+        raise typer.Exit(code=1) from exc
+    _print_chat_response(response)
+
+
+@models_app.command("tool-test")
+def models_tool_test(
+    ctx: typer.Context,
+    model_name: str | None = typer.Argument(None),
+) -> None:
+    """Request and validate one synthetic tool call without executing it."""
+    tool = ToolDefinition(
+        name="find_symbol_definitions",
+        description="Find exact Python symbol definitions.",
+        input_schema={
+            "type": "object",
+            "properties": {
+                "workspace": {"type": "string"},
+                "name": {"type": "string"},
+            },
+            "required": ["workspace", "name"],
+            "additionalProperties": False,
+        },
+    )
+    try:
+        registry = _model_registry(ctx)
+        selected = model_name or registry.get_default_model_name()
+        response = asyncio.run(
+            _model_client(ctx).chat(
+                ChatRequest(
+                    model=selected,
+                    messages=[
+                        ChatMessage(
+                            role="user",
+                            content=("Find where RepositoryService is defined in workspace demo."),
+                        )
+                    ],
+                    tools=[tool],
+                    temperature=0,
+                )
+            )
+        )
+        if not response.message.tool_calls:
+            raise ValueError("model did not return a tool call")
+        call = response.message.tool_calls[0]
+        if call.name != tool.name:
+            raise ValueError("model returned the wrong tool name")
+        if call.arguments.get("workspace") != "demo":
+            raise ValueError("tool call workspace argument is invalid")
+        if call.arguments.get("name") != "RepositoryService":
+            raise ValueError("tool call name argument is invalid")
+    except (RepositoryContextForgeError, ValueError) as exc:
+        typer.echo(f"Error: {exc}", err=True)
+        raise typer.Exit(code=1) from exc
+    _print_chat_response(response)
+
+
+@mcp_app.command("servers")
+def mcp_servers(ctx: typer.Context) -> None:
+    """List configured servers without starting child processes."""
+    summaries = asyncio.run(_mcp_manager(ctx).list_servers())
+    if not summaries:
+        typer.echo("No MCP servers configured.")
+        return
+    for server in summaries:
+        typer.echo(
+            f"{server.name} namespace={server.namespace} transport={server.transport} "
+            f"enabled={str(server.enabled).lower()} status={server.status}"
+        )
+
+
+@mcp_app.command("health")
+def mcp_health(ctx: typer.Context, server_name: str | None = typer.Argument(None)) -> None:
+    """Initialize configured servers and report bounded health metadata."""
+
+    async def operation() -> list[MCPServerHealth]:
+        async with _mcp_manager(ctx) as manager:
+            return await manager.health_check(server_name)
+
+    try:
+        health = asyncio.run(operation())
+    except RepositoryContextForgeError as exc:
+        typer.echo(f"Error: {exc}", err=True)
+        raise typer.Exit(code=1) from exc
+    failed = False
+    for item in health:
+        reachable = item.reachable
+        initialized = item.initialized
+        failed = failed or not reachable or not initialized
+        typer.echo(
+            f"{item.name} reachable={str(reachable).lower()} "
+            f"initialized={str(initialized).lower()} tools={item.tool_count} "
+            f"latency_ms={item.latency_ms}"
+        )
+        error = item.error
+        if error:
+            typer.echo(f"error: {error}", err=True)
+    if failed:
+        raise typer.Exit(code=1)
+
+
+@mcp_app.command("tools")
+def mcp_tools(ctx: typer.Context) -> None:
+    """Discover namespaced tools without printing complete schemas."""
+
+    async def operation() -> list[MCPToolDefinition]:
+        async with _mcp_manager(ctx) as manager:
+            return await manager.discover_tools()
+
+    try:
+        tools = asyncio.run(operation())
+    except RepositoryContextForgeError as exc:
+        typer.echo(f"Error: {exc}", err=True)
+        raise typer.Exit(code=1) from exc
+    for tool in tools:
+        description = tool.description[:200]
+        typer.echo(
+            f"{tool.qualified_name} server={tool.server_name} "
+            f"original={tool.original_name} - {description}"
+        )
+
+
+@mcp_app.command("tool")
+def mcp_tool(ctx: typer.Context, qualified_name: str) -> None:
+    """Inspect one discovered tool and its input schema."""
+
+    async def operation() -> MCPToolDefinition:
+        async with _mcp_manager(ctx) as manager:
+            return await manager.get_tool(qualified_name)
+
+    try:
+        tool = asyncio.run(operation())
+    except RepositoryContextForgeError as exc:
+        typer.echo(f"Error: {exc}", err=True)
+        raise typer.Exit(code=1) from exc
+    typer.echo(f"qualified_name: {tool.qualified_name}")
+    typer.echo(f"description: {tool.description}")
+    typer.echo(json.dumps(tool.input_schema, ensure_ascii=False, sort_keys=True, indent=2))
+
+
+@mcp_app.command("call")
+def mcp_call(
+    ctx: typer.Context,
+    qualified_name: str,
+    arguments_json: str = typer.Option(..., "--arguments"),
+) -> None:
+    """Manually execute exactly one configured, discovered, schema-validated tool."""
+    try:
+        parsed = json.loads(arguments_json)
+        if not isinstance(parsed, dict):
+            raise ValueError("MCP tool arguments must be a JSON object")
+
+        async def operation() -> MCPToolResult:
+            async with _mcp_manager(ctx) as manager:
+                return await manager.call_tool(
+                    MCPToolCallRequest(qualified_name=qualified_name, arguments=parsed)
+                )
+
+        result = asyncio.run(operation())
+    except (json.JSONDecodeError, RepositoryContextForgeError, ValueError) as exc:
+        typer.echo(f"Error: {exc}", err=True)
+        raise typer.Exit(code=1) from exc
+    _print_mcp_result(result)
+    if result.is_error:
+        raise typer.Exit(code=1)
+
+
+@mcp_app.command("llm-tools")
+def mcp_llm_tools(ctx: typer.Context) -> None:
+    """Print provider-safe tool definitions without contacting a model."""
+
+    async def operation() -> list[ToolDefinition]:
+        async with _mcp_manager(ctx) as manager:
+            registry = create_tool_registry(_settings(ctx), await manager.discover_tools())
+            return list(registry.to_llm_tool_definitions())
+
+    try:
+        tools = asyncio.run(operation())
+    except RepositoryContextForgeError as exc:
+        typer.echo(f"Error: {exc}", err=True)
+        raise typer.Exit(code=1) from exc
+    for tool in tools:
+        typer.echo(
+            json.dumps(
+                {
+                    "name": tool.name,
+                    "description": tool.description,
+                    "input_schema": tool.input_schema,
+                },
+                ensure_ascii=False,
+                sort_keys=True,
+            )
+        )
+
+
+def _agent_request(
+    workspace: str,
+    question: str,
+    model: str | None,
+    servers: list[str] | None,
+    tools: list[str] | None,
+) -> AgentRunRequest:
+    return AgentRunRequest(
+        workspace=workspace,
+        question=question,
+        model_name=model,
+        allowed_servers=servers,
+        allowed_tools=tools,
+    )
+
+
+@agent_app.command("ask")
+def agent_ask(
+    ctx: typer.Context,
+    workspace: str,
+    question: str,
+    model: str | None = typer.Option(None, "--model"),
+    servers: list[str] | None = typer.Option(None, "--server"),
+    tools: list[str] | None = typer.Option(None, "--tool"),
+) -> None:
+    """Run one stateless, bounded, read-only repository question."""
+    try:
+        answer = asyncio.run(
+            _agent_runtime(ctx).run(_agent_request(workspace, question, model, servers, tools))
+        )
+    except (RepositoryContextForgeError, ValueError) as exc:
+        typer.echo(f"Error: {exc}", err=True)
+        raise typer.Exit(code=1) from exc
+    _print_agent_answer(answer)
+
+
+@agent_app.command("trace")
+def agent_trace(
+    ctx: typer.Context,
+    workspace: str,
+    question: str,
+    model: str | None = typer.Option(None, "--model"),
+    servers: list[str] | None = typer.Option(None, "--server"),
+    tools: list[str] | None = typer.Option(None, "--tool"),
+) -> None:
+    """Run the agent and print a bounded diagnostic trace without raw payloads."""
+    try:
+        trace = asyncio.run(
+            _agent_runtime(ctx).run_with_trace(
+                _agent_request(workspace, question, model, servers, tools)
+            )
+        )
+    except (RepositoryContextForgeError, ValueError) as exc:
+        typer.echo(f"Error: {exc}", err=True)
+        raise typer.Exit(code=1) from exc
+    _print_agent_trace(trace)
+    if trace.failure is not None:
+        raise typer.Exit(code=1)
+
+
+def _print_agent_trace(trace: AgentRunTrace) -> None:
+    for iteration in trace.iterations:
+        typer.echo(
+            f"iteration={iteration.index} finish_reason={iteration.model_response.finish_reason} "
+            f"duration_ms={iteration.duration_ms}"
+        )
+        for call in iteration.tool_calls:
+            typer.echo(
+                f"tool={call.qualified_tool_name} status={call.status} "
+                f"duration_ms={call.duration_ms} result_chars={call.result_chars}"
+            )
+    if trace.final_answer is not None:
+        _print_agent_answer(trace.final_answer)
+    if trace.failure is not None:
+        typer.echo(f"Error: {trace.failure}", err=True)
+
+
+@agent_app.command("tools")
+def agent_tools(
+    ctx: typer.Context,
+    workspace: str,
+    servers: list[str] | None = typer.Option(None, "--server"),
+    tools: list[str] | None = typer.Option(None, "--tool"),
+) -> None:
+    """List the policy-filtered LLM tools without calling a model."""
+    request = _agent_request(workspace, "List available tools.", None, servers, tools)
+    try:
+        definitions = asyncio.run(_agent_runtime(ctx).available_tools(request))
+        registry = create_tool_registry(_settings(ctx), definitions)
+    except (RepositoryContextForgeError, ValueError) as exc:
+        typer.echo(f"Error: {exc}", err=True)
+        raise typer.Exit(code=1) from exc
+    for tool in registry.to_llm_tool_definitions():
+        typer.echo(f"{tool.name} - {tool.description[:200]}")
 
 
 if __name__ == "__main__":

@@ -11,6 +11,8 @@ requires-python = ">=3.12"
 license = { text = "MIT" }
 authors = [{ name = "Ömer Faruk Koç" }]
 dependencies = [
+    "httpx>=0.28,<1",
+    "jsonschema>=4.23,<5",
     "mcp>=1.0.0,<2",
     "pydantic>=2.7,<3",
     "PyYAML>=6.0",
@@ -34,6 +36,7 @@ dev = [
     "pytest-cov>=5.0",
     "ruff>=0.5",
     "types-PyYAML>=6.0",
+    "types-jsonschema>=4.23",
 ]
 
 [tool.hatch.build.targets.wheel]
@@ -64,6 +67,10 @@ ignore_missing_imports = true
 [tool.pytest.ini_options]
 addopts = "--strict-markers"
 testpaths = ["tests"]
+markers = [
+    "ollama_live: opt-in integration tests requiring a configured local Ollama model",
+    "ollama_agent_live: opt-in end-to-end agent tests requiring Ollama and local MCP servers",
+]
 
 [tool.coverage.run]
 source = ["repo_context_forge"]
