@@ -2,7 +2,7 @@
 
 Repo Context Forge is a local-first MCP-based repository intelligence platform. It inspects local codebases through deterministic and security-restricted analyzers, then produces compact, source-grounded context packs for coding agents such as Codex, Claude Code, and Cursor.
 
-Current release: **v0.1.0 - Deterministic Repository Intelligence**
+Current prerelease: **v0.2.0-alpha.1 - Local Source-Grounded Repository Agent**
 
 ## Why This Exists
 
@@ -180,6 +180,10 @@ artifacts.
 
 Each FastMCP server runs independently over stdio and accepts `--config`:
 
+Repository MCP tools are read-only, accept repository-relative paths rather
+than host filesystem paths, and publish model-oriented parameter guidance in
+their generated schemas. Glama server metadata is provided in `glama.json`.
+
 | Entry point | Purpose | Tools |
 | --- | --- | ---: |
 | `rcf-mcp-repository` | Secure repository files and trees | 6 |
@@ -310,8 +314,308 @@ as infrastructure evidence. Integration detection is explicit and rule-based.
 Git analysis is local and read-only. It returns metadata and changed ranges, not
 full patches or remote state. Context classifications and architectural
 interpretations are marked as inferences. Packs can become stale after source,
-Git, configuration, or generator changes. No LLM, embedding model, semantic
-search, remote API, or web UI is included in v0.1.0.
+Git, configuration, or generator changes. The alpha local agent remains
+deterministic at its security boundaries but model behavior is not guaranteed.
+No embeddings, semantic search, remote API, or web UI are included.
+
+## Experimental Local LLM Provider
+
+The `v0.2.0-alpha.1` prerelease adds local model connectivity, normal chat,
+structured tool calls, and a bounded read-only repository agent. It does not
+enrich context packs or permit repository mutation.
+
+### Start Ollama
+
+Ollama is optional and pinned under the Compose `llm` profile. Its host port is
+bound only to loopback.
+
+```bash
+docker compose --profile llm up -d ollama
+```
+
+### Pull a Model
+
+Model downloads are always explicit and may require several gigabytes.
+
+```bash
+docker compose --profile llm exec ollama \
+  ollama pull qwen3:4b
+```
+
+The equivalent Make targets are `make docker-ollama-up`,
+`make docker-model-pull MODEL=qwen3:4b`, and `make docker-model-list`.
+
+### Configure the Model
+
+Container commands use the Compose service hostname:
+
+```yaml
+models:
+  default: qwen-local
+  providers:
+    qwen-local:
+      provider: ollama
+      model: qwen3:4b
+      base_url: http://ollama:11434/v1
+      api_key: ollama
+      enabled: true
+      tool_calling: true
+      context_window: 32768
+      request_timeout_seconds: 120
+      temperature: 0
+      max_output_tokens: 2048
+```
+
+`api_key: ollama` is the conventional non-secret placeholder for the local
+OpenAI-compatible endpoint. Real keys are excluded from public summaries and
+must never be committed.
+
+### Check Model Health
+
+```bash
+docker compose --profile llm run --rm repo-context-forge \
+  uv run rcf --config config.docker.yaml models health qwen-local
+```
+
+### Run a Chat Test
+
+```bash
+docker compose --profile llm run --rm repo-context-forge \
+  uv run rcf --config config.docker.yaml \
+  models chat qwen-local "Reply with the word READY."
+```
+
+### Run a Tool-Call Test
+
+```bash
+docker compose --profile llm run --rm repo-context-forge \
+  uv run rcf --config config.docker.yaml models tool-test qwen-local
+```
+
+The test asks for `find_symbol_definitions` with synthetic arguments and only
+prints the validated call. Tool-calling reliability varies by model, especially
+for smaller models.
+
+### Host vs Container URLs
+
+Use `http://ollama:11434/v1` from the application container. Use
+`http://127.0.0.1:11434/v1` for a host-side CLI. Container configuration must
+not use `localhost`, and Compose does not use host networking.
+
+### Current Limitations
+
+- Model pulling is manual and never occurs during application startup or tests.
+- Only Ollama's OpenAI-compatible local endpoint is supported.
+- Agent execution is stateless, sequential, and read-only; context-pack model
+  enrichment is not implemented.
+- Provider output and tool arguments remain untrusted and strictly validated.
+- Live tests are opt-in: `RCF_RUN_OLLAMA_TESTS=1 uv run pytest -m ollama_live`.
+
+## Experimental MCP Client Runtime
+
+The MCP client runtime starts explicitly configured local servers over stdio,
+discovers and namespaces their tools, validates call arguments, and normalizes
+bounded results. MCP commands remain available for manual inspection; the agent
+uses the same manager and validation boundary for model-requested calls.
+The six configured servers currently expose 40 tools in total.
+
+### Configure MCP Servers
+
+`config.docker.example.yaml` defines the six existing servers using explicit
+argument lists. Configuration loading starts no process. Only `stdio` transport
+is accepted, namespaces must be unique, and disabled servers are skipped.
+
+```yaml
+mcp:
+  default_tool_timeout_seconds: 20
+  startup_timeout_seconds: 15
+  shutdown_timeout_seconds: 5
+  max_tool_result_chars: 30000
+  servers:
+    symbols:
+      transport: stdio
+      command: uv
+      args: [run, rcf-mcp-symbols, --config, /app/config.docker.yaml]
+      enabled: true
+      namespace: symbols
+      allowed_tools: ["*"]
+```
+
+MCP server stdout is reserved for protocol messages. Diagnostics must use
+stderr. Child processes receive a conservative runtime environment plus only
+explicitly configured values.
+
+### Inspect Configured Servers
+
+This reads configuration without starting child processes:
+
+```bash
+docker compose run --rm repo-context-forge \
+  uv run rcf --config config.docker.yaml mcp servers
+```
+
+### Check MCP Health
+
+```bash
+docker compose run --rm repo-context-forge \
+  uv run rcf --config config.docker.yaml mcp health
+```
+
+Health checks eagerly initialize enabled servers, report independent failures,
+and close every session before returning.
+
+### Discover Tools
+
+```bash
+docker compose run --rm repo-context-forge \
+  uv run rcf --config config.docker.yaml mcp tools
+```
+
+Canonical names use `<namespace>.<tool>`, such as
+`symbols.find_symbol_definitions`. Ordering is deterministic and denied tools
+are omitted.
+
+### Inspect a Tool Schema
+
+```bash
+docker compose run --rm repo-context-forge \
+  uv run rcf --config config.docker.yaml \
+  mcp tool symbols.find_symbol_definitions
+```
+
+### Call a Tool Manually
+
+```bash
+docker compose run --rm repo-context-forge \
+  uv run rcf --config config.docker.yaml \
+  mcp call symbols.find_symbol_definitions \
+  --arguments '{"workspace":"demo","name":"RepositoryService"}'
+```
+
+Arguments must be a JSON object and are validated against the discovered schema
+without coercion before one request is sent. MCP error results produce a
+non-zero status. Resources and URLs in results are never fetched.
+
+### Export LLM Tool Definitions
+
+```bash
+docker compose run --rm repo-context-forge \
+  uv run rcf --config config.docker.yaml mcp llm-tools
+```
+
+OpenAI-compatible function names use reversible `namespace__tool` encoding, for
+example `symbols__find_symbol_definitions`; canonical MCP routing continues to
+use `symbols.find_symbol_definitions`. This command does not contact a model.
+
+### Current Limitations
+
+Only local stdio child processes are supported. There is no HTTP/SSE transport,
+automatic retry, remote server discovery, or conversation persistence. Tool
+configuration is trusted local input, while tool
+schemas, arguments, and results are untrusted and bounded. Existing repository
+and read-only Git policies continue to apply.
+
+## Experimental Local Repository Agent
+
+The development branch includes a stateless, read-only loop that connects the
+local model provider to discovered MCP tools. It does not modify repositories,
+run shell commands, or permit the model to change process configuration.
+The default policy exposes 38 read-only tools and excludes the two
+context-output-writing tools.
+
+### Start Ollama
+
+```bash
+docker compose --profile llm up -d ollama
+docker compose --profile llm exec ollama ollama list
+```
+
+Model downloads remain an explicit user action; see the local-provider section
+above.
+
+### Configure the Agent
+
+The `agent` configuration bounds iterations, calls, messages, results, answers,
+and source references. `default_model` falls back to `models.default` when
+omitted. Parallel calls are disabled. The selected workspace must exist before
+the provider or MCP processes start.
+
+```yaml
+agent:
+  default_model: qwen-local
+  max_tool_iterations: 8
+  max_tool_calls_per_iteration: 4
+  max_total_tool_calls: 20
+  max_total_tool_result_chars: 120000
+  require_sources_for_repository_claims: true
+  allow_parallel_tool_calls: false
+  duplicate_tool_call_limit: 2
+```
+
+### Ask a Repository Question
+
+```bash
+docker compose --profile llm run --rm repo-context-forge \
+  uv run rcf --config config.docker.yaml \
+  agent ask demo \
+  "Where is WidgetRepository defined?"
+```
+
+### Inspect the Tool Trace
+
+```bash
+docker compose --profile llm run --rm repo-context-forge \
+  uv run rcf --config config.docker.yaml \
+  agent trace demo \
+  "Explain how the demo service reaches the repository layer."
+```
+
+The trace contains bounded iteration, tool-name, status, duration, and result
+size metadata. It omits prompts, complete tool results, API keys, child stderr,
+and raw provider payloads.
+
+### Restrict Servers and Tools
+
+Request filters only reduce locally configured permissions:
+
+```bash
+uv run rcf --config config.docker.yaml agent ask demo \
+  "Where is WidgetRepository defined?" \
+  --server symbols \
+  --tool symbols.find_symbol_definitions
+```
+
+Use `agent tools demo` with the same filters to inspect the resulting
+LLM-facing tool set without calling a model.
+
+### Source-Grounding Behavior
+
+Repository citations are checked against source paths and line ranges observed
+in normalized MCP results. Unsupported citations are reported rather than
+accepted. If a small model omits citations but valid evidence was collected,
+the runtime appends a bounded `Sources used` list deterministically; this list
+does not claim that every source supports every sentence.
+
+### Read-Only Security Model
+
+The workspace is fixed for one run and injected only into tools that declare a
+`workspace` parameter. Conflicting workspace arguments are rejected. Calls are
+schema-validated, sequential, bounded, and routed only through discovered local
+tools. `context.generate_context_pack` and `context.create_task_bundle` are
+excluded from the default agent policy because they write context output.
+
+### Current Limitations
+
+Small-model tool selection and citation quality vary. Analysis remains lexical
+or static where documented and does not resolve dynamic runtime behavior. There
+is no conversation persistence, automatic repository editing, cloud provider,
+semantic retrieval, evaluation framework, or multi-agent orchestration.
+
+The opt-in live test never downloads a model and is skipped by default:
+
+```bash
+RCF_RUN_OLLAMA_AGENT_TESTS=1 uv run pytest -m ollama_agent_live
+```
 
 ## Development
 
@@ -331,11 +635,12 @@ for engineering and source-grounding rules.
 
 ## Test and Quality Status
 
-The v0.1.0 release baseline was verified in Docker:
+The `v0.2.0-alpha.1` prerelease was verified in Docker:
 
 ```text
 Python 3.12
-110 tests passed
+206 tests passed
+2 opt-in Ollama tests skipped
 87% coverage
 Ruff passed
 mypy passed
@@ -347,7 +652,7 @@ coverage on pushes and pull requests.
 ## Roadmap
 
 Future directions are documented in [docs/ROADMAP.md](docs/ROADMAP.md). They are
-plans, not commitments, and are not implemented in v0.1.0.
+plans, not commitments. Evaluation remains the next milestone after this alpha.
 
 ## License
 
